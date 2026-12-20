@@ -3205,6 +3205,8 @@ const HabitFlowApp: React.FC = () => {
         editingBlock={editingBlock}
         habits={habits}
         tasks={tasks}
+        timeBlocks={timeBlocks}
+        scheduleDate={selectedScheduleDate}
         selectedParentBlockId={selectedParentBlockId}
         isSaving={busyKeys.has('save_block')}
         onSave={handleSaveTimeBlock}

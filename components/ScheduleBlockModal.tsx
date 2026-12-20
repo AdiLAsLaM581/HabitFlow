@@ -1,8 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Loader2, Repeat, Clock } from 'lucide-react';
+import { X, Loader2, Repeat, Clock, AlertTriangle, Sparkles } from 'lucide-react';
 import { Habit, Task, TaskQuadrant, TimeBlock } from '../types';
 import { isStreakHabit } from '../services/firestoreService';
+import {
+  computeDurationMinutes,
+  findScheduleConflict,
+  formatTime12h,
+  suggestOpenTimeSlots,
+} from '../services/scheduleSlots';
 
 interface ScheduleBlockModalProps {
   isOpen: boolean;
@@ -10,6 +16,8 @@ interface ScheduleBlockModalProps {
   editingBlock: TimeBlock | null;
   habits: Habit[];
   tasks: Task[];
+  timeBlocks: TimeBlock[];
+  scheduleDate: string;
   selectedParentBlockId?: string;
   isSaving: boolean;
   onSave: (
@@ -38,6 +46,8 @@ const ScheduleBlockModal: React.FC<ScheduleBlockModalProps> = ({
   editingBlock,
   habits,
   tasks,
+  timeBlocks,
+  scheduleDate,
   selectedParentBlockId,
   isSaving,
   onSave,
@@ -106,6 +116,45 @@ const ScheduleBlockModal: React.FC<ScheduleBlockModalProps> = ({
 
   const linkedDuration = selectedProtocol?.targetDuration ?? selectedTask?.duration;
 
+  const computedDuration = useMemo(
+    () => computeDurationMinutes(startTime, endTime),
+    [startTime, endTime]
+  );
+
+  const hasInvalidRange = computedDuration <= 0;
+
+  // Exclude the edited session's own ID from conflict detection
+  const excludeBlockIds = useMemo(() => {
+    if (!editingBlock) return new Set<string>();
+    return new Set<string>([editingBlock.id]);
+  }, [editingBlock]);
+
+  // Top-level sessions check against direct blocks + recurring routines on scheduleDate
+  const conflictBlock = useMemo(() => {
+    if (selectedParentBlockId || hasInvalidRange) return null;
+    return findScheduleConflict(
+      timeBlocks,
+      scheduleDate,
+      startTime,
+      endTime,
+      excludeBlockIds
+    );
+  }, [selectedParentBlockId, hasInvalidRange, timeBlocks, scheduleDate, startTime, endTime, excludeBlockIds]);
+
+  const slotSuggestions = useMemo(() => {
+    if (!conflictBlock || computedDuration <= 0) return [];
+    return suggestOpenTimeSlots(
+      timeBlocks,
+      scheduleDate,
+      startTime,
+      computedDuration,
+      excludeBlockIds,
+      3
+    );
+  }, [conflictBlock, computedDuration, timeBlocks, scheduleDate, startTime, excludeBlockIds]);
+
+  const canSave = !isSaving && !hasInvalidRange && !conflictBlock;
+
   useEffect(() => {
     if (!isOpen) return;
     if (editingBlock) {
@@ -169,6 +218,7 @@ const ScheduleBlockModal: React.FC<ScheduleBlockModalProps> = ({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!canSave) return;
     const resolvedTitle =
       title.trim() || selectedProtocol?.name || selectedTask?.title || '';
     if (!resolvedTitle) return;
@@ -331,7 +381,11 @@ const ScheduleBlockModal: React.FC<ScheduleBlockModalProps> = ({
                     value={startTime}
                     onChange={(e) => handleStartTimeChange(e.target.value)}
                     required
-                    className="w-full rounded-lg border border-[#E3DDD3] dark:border-[rgba(201,193,177,0.14)] bg-[#F6F4EF] dark:bg-[#101922] px-3 py-2.5 text-sm text-[#182632] dark:text-[#F4F1EC] font-mono outline-none focus:border-[#2C3B4D] dark:focus:border-[#C26B4E]"
+                    className={`w-full rounded-lg border bg-[#F6F4EF] dark:bg-[#101922] px-3 py-2.5 text-sm text-[#182632] dark:text-[#F4F1EC] font-mono outline-none ${
+                      hasInvalidRange || conflictBlock
+                        ? 'border-[#A35139] dark:border-[#C26B4E]'
+                        : 'border-[#E3DDD3] dark:border-[rgba(201,193,177,0.14)] focus:border-[#2C3B4D] dark:focus:border-[#C26B4E]'
+                    }`}
                   />
                 </div>
                 <div>
@@ -355,10 +409,70 @@ const ScheduleBlockModal: React.FC<ScheduleBlockModalProps> = ({
                       setEndTimeTouched(true);
                     }}
                     required
-                    className="w-full rounded-lg border border-[#E3DDD3] dark:border-[rgba(201,193,177,0.14)] bg-[#F6F4EF] dark:bg-[#101922] px-3 py-2.5 text-sm text-[#182632] dark:text-[#F4F1EC] font-mono outline-none focus:border-[#2C3B4D] dark:focus:border-[#C26B4E]"
+                    className={`w-full rounded-lg border bg-[#F6F4EF] dark:bg-[#101922] px-3 py-2.5 text-sm text-[#182632] dark:text-[#F4F1EC] font-mono outline-none ${
+                      hasInvalidRange || conflictBlock
+                        ? 'border-[#A35139] dark:border-[#C26B4E]'
+                        : 'border-[#E3DDD3] dark:border-[rgba(201,193,177,0.14)] focus:border-[#2C3B4D] dark:focus:border-[#C26B4E]'
+                    }`}
                   />
                 </div>
               </div>
+
+              {hasInvalidRange && (
+                <p className="text-xs text-rose-600 dark:text-rose-400 flex items-center gap-1.5" role="alert">
+                  <AlertTriangle size={13} className="shrink-0" />
+                  End time must be after start time.
+                </p>
+              )}
+
+              {/* Live Time Conflict Alert Box + Nearest Available Slot Suggestions */}
+              {conflictBlock && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-[#A35139]/40 dark:border-[#C26B4E]/45 bg-[#A35139]/[0.08] dark:bg-[#A35139]/15 p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <AlertTriangle
+                      size={15}
+                      className="text-[#A35139] dark:text-[#C26B4E] shrink-0 mt-0.5"
+                    />
+                    <div className="text-xs text-[#182632] dark:text-[#F4F1EC] leading-relaxed">
+                      <span className="font-semibold">Time conflict:</span> Overlaps with{' '}
+                      <span className="font-semibold">“{conflictBlock.title}”</span> (
+                      <span className="font-mono tabular-nums">
+                        {formatTime12h(conflictBlock.startTime)} -{' '}
+                        {formatTime12h(conflictBlock.endTime)}
+                      </span>
+                      ).
+                    </div>
+                  </div>
+
+                  {slotSuggestions.length > 0 && (
+                    <div>
+                      <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-[0.07em] font-semibold text-[#A35139] dark:text-[#E09073] mb-1.5">
+                        <Sparkles size={10} />
+                        Nearest available {computedDuration}-min slots
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {slotSuggestions.map((slot) => (
+                          <button
+                            key={`${slot.startTime}_${slot.endTime}`}
+                            type="button"
+                            onClick={() => {
+                              setStartTime(slot.startTime);
+                              setEndTime(slot.endTime);
+                              setEndTimeTouched(true);
+                            }}
+                            className="px-2.5 py-1.5 rounded-lg border border-[#A35139]/35 dark:border-[#C26B4E]/45 bg-[#FFFFFF] dark:bg-[#101922] hover:bg-[#2C3B4D] hover:text-[#F4F1EC] hover:border-[#2C3B4D] dark:hover:bg-[#C26B4E] dark:hover:text-[#F4F1EC] text-[11px] font-mono font-medium text-[#182632] dark:text-[#F4F1EC] transition-all duration-150 active:scale-[0.98] tabular-nums"
+                          >
+                            {slot.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* 4. Recurring daily toggle (when linked) + Accent Marker */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
@@ -439,8 +553,8 @@ const ScheduleBlockModal: React.FC<ScheduleBlockModalProps> = ({
                 </button>
                 <button
                   type="submit"
-                  disabled={isSaving}
-                  className="min-h-[40px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-[#2C3B4D] hover:bg-[#3B4F66] dark:bg-[#A35139] dark:hover:bg-[#C26B4E] text-[#FFFFFF] dark:text-[#F4F1EC] text-[11px] uppercase tracking-[0.07em] font-semibold transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                  disabled={!canSave}
+                  className="min-h-[40px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#2C3B4D] hover:bg-[#3B4F66] dark:bg-[#A35139] dark:hover:bg-[#C26B4E] text-[#FFFFFF] dark:text-[#F4F1EC] text-[11px] uppercase tracking-[0.07em] font-semibold transition-all duration-150 active:scale-[0.98] disabled:opacity-45 disabled:cursor-not-allowed"
                 >
                   {isSaving && <Loader2 size={12} className="animate-spin" />}
                   {isSaving
