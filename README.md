@@ -1,46 +1,66 @@
-# HabitFlow Productivity Suite
+# HabitFlow
 
-A personal habit-tracking and productivity dashboard built with React, Vite, Express, Firebase Authentication, Cloud Firestore, and server-side Gemini AI insights.
+A personal productivity, habit-tracking, and time-blocking suite built with React, Vite, Express, Firebase, and Gemini AI.
 
-## Deployment Checklist (Firebase + Vercel / Node)
+## Features
 
-1. **Firebase Console — Authentication**
-   - Enable **Google** sign-in provider.
-   - Enable **Email/Password** sign-in provider (required for signup, email verification, and password reset).
-   - Under **Authentication → Settings → Authorized domains**, add your production domain (e.g., `your-app.vercel.app`) and preview domain.
+- **Dashboard & Protocols** — Track daily streaks and timed protocols with computed duration, XP rewards, and live conflict detection that suggests the nearest open time slots.
+- **Priorities (Eisenhower Matrix)** — Organize tasks across urgent/important quadrants with stable list ordering during toggles and deletes to prevent misclicks.
+- **Schedule & Time Blocking** — Plan daily itineraries and recurring routines linked to protocols or tasks, with inline conflict warnings and clickable nearest-slot suggestions.
+- **Reports & Analytics** — Visualize effectiveness trends and schedule alignment with responsive charts across desktop and mobile viewports.
+- **AI Briefings & Insights** — Authenticated Gemini AI endpoints for motivation and productivity insights.
+- **Guest Mode** — Try the workspace locally with browser storage (up to 5 actions) before signing in with Firebase Auth.
+- **Backup & Restore** — Export and import validated JSON backups with schema checks and prototype-pollution protection.
 
-2. **Firebase Console — Cloud Firestore**
-   - Create/confirm your Firestore database and note its database ID (if not `(default)`).
-   - Deploy `firestore.rules` (using `firebase deploy --only firestore:rules` or via AI Studio).
-   - Verify that all collections remain strictly scoped under `/users/{userId}/...`.
+## Tech Stack
 
-3. **Environment Variables**
-   Copy `.env.example` and configure these variables in your hosting provider (or **Settings → Secrets** in AI Studio):
+- **Frontend:** React, Vite, TypeScript, Tailwind CSS (bundled via `@tailwindcss/vite`), Recharts
+- **Backend / API:** Express (`server.ts`) adapted for Vercel serverless functions via `api/index.ts` and `vercel.json`
+- **Auth & Database:** Firebase Authentication & Cloud Firestore (`firestore.rules`)
+- **AI:** Google Gemini API (`GEMINI_API_KEY`, server-side only)
 
-   **Server-side (never prefix with `VITE_`):**
-   - `GEMINI_API_KEY` — Gemini API key used strictly by `/api/gemini/*`.
-   - `FIREBASE_PROJECT_ID` — Firebase project ID used to verify Firebase ID tokens on the server.
-   - `GEMINI_RATE_LIMIT_PER_MIN` — Optional per-user rate limit (default `10`).
-   - `ALLOWED_ORIGINS` — Optional comma-separated list of additional origins permitted by CORS on `/api/*` (for example, `https://your-app.vercel.app,https://app.yourdomain.com`). Same-origin requests are always allowed.
-   - `PORT` — Server port (default `3000`).
+## Local Development
 
-   **Client-side (Firebase Web SDK config):**
-   - `VITE_FIREBASE_API_KEY`
-   - `VITE_FIREBASE_AUTH_DOMAIN`
-   - `VITE_FIREBASE_PROJECT_ID`
-   - `VITE_FIREBASE_STORAGE_BUCKET`
-   - `VITE_FIREBASE_MESSAGING_SENDER_ID`
-   - `VITE_FIREBASE_APP_ID`
-   - `VITE_FIREBASE_DATABASE_ID` (optional — leave blank or `(default)` for the default database, never `default`)
+### 1. Install dependencies
+```bash
+npm install
+```
 
-4. **Build & Run**
-   - Development: `npm run dev` (runs `tsx server.ts` with Vite middleware)
-   - Production build: `npm run build`
-   - Production start (standalone Node): `npm start` (runs `node server.ts`, serving `dist/` and `/api/*`)
-   - Vercel hosting: `vercel.json` routes `/api/*` to the serverless Express handler in `api/index.ts` and rewrites all non-API paths to `/index.html`.
+### 2. Configure environment variables
+Copy `.env.example` to `.env` and fill in your values:
 
-5. **Security Verification**
-   - Confirm `GET /api/health` returns `{"status":"ok"}`.
-   - Confirm `POST /api/gemini/motivation` without a Bearer token returns `401`.
-   - Confirm an unverified email/password account is blocked from the dashboard and receives `403` from `/api/gemini/*`.
-   - Review `firestore.rules` and `security_spec.md` before sharing the app broadly.
+```env
+VITE_FIREBASE_PROJECT_ID=your-firebase-project-id
+FIREBASE_PROJECT_ID=your-firebase-project-id
+VITE_FIREBASE_DATABASE_ID=(default)
+GEMINI_API_KEY=your-gemini-api-key
+ALLOWED_ORIGINS=http://localhost:5173,http://localhost:3000
+```
+
+### 3. Run the app
+```bash
+npm run dev
+```
+
+### 4. Type-check and build
+```bash
+npx tsc --noEmit
+npm run build
+```
+
+## Vercel Deployment
+
+1. Import **`AdiLAsLaM581/HabitFlow`** into Vercel (framework preset: **Vite**, root directory: `./`).
+2. Add the environment variables above in **Vercel → Project Settings → Environment Variables**.
+   - Set `ALLOWED_ORIGINS` to your live Vercel URL (e.g., `https://habitflow.vercel.app`) with **no trailing slash**.
+   - Do **not** set `NODE_ENV=development` or `PORT=3000` in Vercel production.
+3. Deploy the project. `vercel.json` automatically routes `/api/*` to the serverless Express handler (`api/index.ts`) and all other routes to `index.html`.
+4. Add your live Vercel domain (without `https://`) to **Firebase Console → Authentication → Settings → Authorized domains**.
+5. Redeploy if you updated `ALLOWED_ORIGINS` after receiving your final Vercel URL.
+
+## Security Highlights
+
+- **Owner-only Firestore rules:** Strict verified-owner access with default-deny and field validation.
+- **Authenticated AI routes:** All `/api/gemini/*` endpoints require a valid Firebase ID token (`Authorization: Bearer <token>`) and enforce CORS allowlists, request validation, IP rate limits, and per-UID caps.
+- **Account-switch isolation:** In-flight workspace loads and AI requests are cancelled on auth changes, and local caches are cleared on sign-out or account deletion.
+- **Strict CSP:** Local Tailwind bundling with strict `script-src 'self'` in production (`vercel.json` and `server.ts`); Vite HMR allowances apply only when `NODE_ENV !== 'production'`.
