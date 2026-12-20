@@ -1,0 +1,321 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalId(data, key) {
+      return !(key in data) || (
+        data[key] is string &&
+        data[key].size() <= 128 &&
+        data[key].matches('^[a-zA-Z0-9_\\-]*$')
+      );
+    }
+
+    function isValidDateStr(value) {
+      return value is string && value.size() == 10 && value.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidTimeStr(value) {
+      return value is string && value.size() == 5 && value.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+    }
+
+    function isValidHexColor(value) {
+      return value is string && value.size() == 7 && value.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidUserProfile(data, userId) {
+      return data.uid is string
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && (!( 'photoURL' in data ) || (data.photoURL is string && data.photoURL.size() <= 500 && data.photoURL.matches('^https://.*')))
+        && data.theme in ['light', 'dark']
+        && data.initialized is bool
+        && (!( 'hasSeededExamples' in data ) || data.hasSeededExamples is bool)
+        && (!( 'hasCompletedOnboarding' in data ) || data.hasCompletedOnboarding is bool)
+        && (!( 'recoveryTokensRemaining' in data ) || (data.recoveryTokensRemaining is int && data.recoveryTokensRemaining >= 0 && data.recoveryTokensRemaining <= 5))
+        && (!( 'recoveryTokenMonth' in data ) || (data.recoveryTokenMonth is string && data.recoveryTokenMonth.size() == 7 && data.recoveryTokenMonth.matches('^\\d{4}-\\d{2}$')))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHabit(data, userId, habitId) {
+      return data.id is string
+        && data.id == habitId
+        && isValidId(data.id)
+        && data.userId is string
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 100
+        && data.type in ['INSTANT', 'TIMER', 'streak', 'instant']
+        && (!( 'inputMode' in data ) || data.inputMode in ['INSTANT', 'TIMER'])
+        && (!( 'targetDuration' in data ) || (data.targetDuration is int && data.targetDuration >= 1 && data.targetDuration <= 1440))
+        && (!( 'targetTime' in data ) || isValidTimeStr(data.targetTime))
+        && data.frequency in ['DAILY', 'WEEKLY', 'MONTHLY']
+        && data.goalValue is int
+        && data.goalValue >= 1
+        && data.goalValue <= 1000
+        && data.icon is string
+        && data.icon.size() >= 1
+        && data.icon.size() <= 16
+        && isValidHexColor(data.color)
+        && data.streak is int
+        && data.streak >= 0
+        && data.streak <= 100000
+        && (!( 'bestStreak' in data ) || (data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 100000))
+        && (data.lastCompleted == null || isValidDateStr(data.lastCompleted))
+        && data.tier in [1, 2, 3]
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHabitLog(data, userId, logId) {
+      return data.id is string
+        && data.id == logId
+        && isValidId(data.id)
+        && data.userId is string
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.habitId is string
+        && isValidId(data.habitId)
+        && isValidDateStr(data.date)
+        && data.completedAt is string
+        && data.completedAt.size() >= 1
+        && data.completedAt.size() <= 40
+        && data.completed is bool
+        && data.completed == true
+        && (!( 'status' in data ) || data.status in ['completed', 'recovered'])
+        && (!( 'actualDuration' in data ) || (data.actualDuration is int && data.actualDuration >= 0 && data.actualDuration <= 1440))
+        && data.earnedPoints is int
+        && data.earnedPoints >= 0
+        && data.earnedPoints <= 500
+        && (!( 'penaltyReason' in data ) || (data.penaltyReason is string && data.penaltyReason.size() <= 120))
+        && (!( 'lateMins' in data ) || (data.lateMins is int && data.lateMins >= 0 && data.lateMins <= 1440))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTask(data, userId, taskId) {
+      return data.id is string
+        && data.id == taskId
+        && isValidId(data.id)
+        && data.userId is string
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 160
+        && data.type in ['INSTANT', 'TIMER']
+        && (!( 'duration' in data ) || (data.duration is int && data.duration >= 1 && data.duration <= 1440))
+        && data.quadrant in [
+          'URGENT_IMPORTANT',
+          'NOT_URGENT_IMPORTANT',
+          'URGENT_NOT_IMPORTANT',
+          'NOT_URGENT_NOT_IMPORTANT'
+        ]
+        && data.completed is bool
+        && (!( 'completedAt' in data ) || (data.completedAt is string && data.completedAt.size() <= 40))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTimeBlock(data, userId, blockId) {
+      return data.id is string
+        && data.id == blockId
+        && isValidId(data.id)
+        && data.userId is string
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidDateStr(data.date)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 120
+        && isValidTimeStr(data.startTime)
+        && isValidTimeStr(data.endTime)
+        && data.startTime < data.endTime
+        && isValidHexColor(data.color)
+        && isValidOptionalId(data, 'relatedId')
+        && isValidOptionalId(data, 'parentId')
+        && (!( 'actualDuration' in data ) || (data.actualDuration is int && data.actualDuration >= 0 && data.actualDuration <= 1440))
+        && (!( 'completed' in data ) || data.completed is bool)
+        && (!( 'isRecurring' in data ) || data.isRecurring is bool)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- User Profile (PII strictly owner-only) ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().keys().hasAll(['uid', 'email', 'displayName', 'theme', 'initialized', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'theme', 'initialized', 'hasSeededExamples', 'hasCompletedOnboarding', 'recoveryTokensRemaining', 'recoveryTokenMonth', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'email', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['theme', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['initialized', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['hasSeededExamples', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['hasCompletedOnboarding', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['hasCompletedOnboarding', 'hasSeededExamples', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['recoveryTokensRemaining', 'recoveryTokenMonth', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['recoveryTokensRemaining', 'updatedAt'])
+        );
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // --- User-Scoped Habits / Protocols ---
+      match /habits/{habitId} {
+        allow get: if isOwner(userId) && isValidId(habitId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(habitId)
+          && isValidHabit(incoming(), userId, habitId)
+          && incoming().keys().hasAll(['id', 'userId', 'name', 'type', 'frequency', 'goalValue', 'icon', 'color', 'streak', 'lastCompleted', 'tier', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['id', 'userId', 'name', 'type', 'inputMode', 'targetDuration', 'targetTime', 'frequency', 'goalValue', 'icon', 'color', 'streak', 'bestStreak', 'lastCompleted', 'tier', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isOwner(userId)
+          && isValidId(habitId)
+          && isValidHabit(incoming(), userId, habitId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'type', 'inputMode', 'targetDuration', 'targetTime', 'frequency', 'goalValue', 'icon', 'color', 'tier', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['streak', 'bestStreak', 'lastCompleted', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['streak', 'lastCompleted', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(habitId);
+      }
+
+      // --- User-Scoped Immutable Habit & Focus Logs ---
+      match /logs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(logId)
+          && isValidHabitLog(incoming(), userId, logId)
+          && incoming().keys().hasAll(['id', 'userId', 'habitId', 'date', 'completedAt', 'completed', 'earnedPoints', 'createdAt'])
+          && incoming().keys().hasOnly(['id', 'userId', 'habitId', 'date', 'completedAt', 'completed', 'status', 'actualDuration', 'earnedPoints', 'penaltyReason', 'lateMins', 'createdAt'])
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId)/habits/$(incoming().habitId));
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(logId);
+      }
+
+      // --- User-Scoped Eisenhower Matrix Tasks ---
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(taskId)
+          && isValidTask(incoming(), userId, taskId)
+          && incoming().keys().hasAll(['id', 'userId', 'title', 'type', 'quadrant', 'completed', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['id', 'userId', 'title', 'type', 'duration', 'quadrant', 'completed', 'completedAt', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isOwner(userId)
+          && isValidId(taskId)
+          && isValidTask(incoming(), userId, taskId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'completedAt', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'type', 'duration', 'quadrant', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      // --- User-Scoped Time Blocks ---
+      match /timeBlocks/{blockId} {
+        allow get: if isOwner(userId) && isValidId(blockId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId)
+          && isValidId(blockId)
+          && isValidTimeBlock(incoming(), userId, blockId)
+          && incoming().keys().hasAll(['id', 'userId', 'date', 'title', 'startTime', 'endTime', 'color', 'createdAt', 'updatedAt'])
+          && incoming().keys().hasOnly(['id', 'userId', 'date', 'title', 'startTime', 'endTime', 'color', 'relatedId', 'parentId', 'actualDuration', 'completed', 'isRecurring', 'createdAt', 'updatedAt'])
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/users/$(userId));
+
+        allow update: if isOwner(userId)
+          && isValidId(blockId)
+          && isValidTimeBlock(incoming(), userId, blockId)
+          && incoming().id == existing().id
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['date', 'title', 'startTime', 'endTime', 'color', 'relatedId', 'parentId', 'actualDuration', 'completed', 'isRecurring', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['actualDuration', 'completed', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['actualDuration', 'updatedAt'])
+          );
+
+        allow delete: if isOwner(userId) && isValidId(blockId);
+      }
+    }
+  }
+}

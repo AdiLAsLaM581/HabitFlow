@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HabitFlow Productivity Suite</title>
+    <meta name="description" content="A high-performance personal habit tracker and productivity dashboard featuring Eisenhower Matrix, Time-Blocking, and AI-driven motivational insights.">
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('hf_theme');
+          // Executive dark-first default unless the user explicitly chose light
+          if (saved === 'light') {
+            document.documentElement.classList.remove('dark');
+          } else {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            colors: {
+              abyssal: {
+                950: '#101922',
+                900: '#121D27',
+                850: '#182632',
+                800: '#2C3B4D',
+                700: '#36475C',
+              },
+              fantastic: {
+                400: '#556E8A',
+                500: '#3B4F66',
+                600: '#2C3B4D',
+                700: '#243344',
+                800: '#1D2D3C',
+              },
+              truffle: {
+                300: '#D48367',
+                400: '#C26B4E',
+                500: '#A35139',
+                600: '#8F442F',
+                700: '#763625',
+              },
+              oatmeal: {
+                100: '#F6F4EF',
+                200: '#F4F1EC',
+                300: '#E3DDD3',
+                400: '#C9C1B1',
+                500: '#5A6673',
+              },
+            },
+            fontFamily: {
+              sans: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+              serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
+              mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+            },
+          },
+        },
+      };
+    </script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+          --hf-canvas: #F6F4EF;
+          --hf-surface: #FFFFFF;
+          --hf-surface-deep: #121D27;
+          --hf-border: #E3DDD3;
+          --hf-text: #182632;
+          --hf-muted: #5A6673;
+          --hf-accent: #2C3B4D;
+          --hf-accent-hover: #3B4F66;
+          --hf-warm: #A35139;
+          --hf-warm-text: #A35139;
+        }
+        .dark {
+          --hf-canvas: #101922;
+          --hf-surface: #182632;
+          --hf-surface-hover: #2C3B4D;
+          --hf-surface-deep: #121D27;
+          --hf-border: rgba(201, 193, 177, 0.14);
+          --hf-text: #F4F1EC;
+          --hf-muted: #C9C1B1;
+          --hf-accent: #2C3B4D;
+          --hf-accent-hover: #3B4F66;
+          --hf-warm: #A35139;
+          --hf-warm-text: #C26B4E;
+        }
+        html { font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif; }
+        body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
+        .tabular-nums { font-variant-numeric: tabular-nums; }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(201, 193, 177, 0.25); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(194, 107, 78, 0.55); }
+    </style>
+<script type="importmap">
+{
+  "imports": {
+    "react": "https://esm.sh/react@^19.2.3",
+    "react/": "https://esm.sh/react@^19.2.3/",
+    "react-dom/": "https://esm.sh/react-dom@^19.2.3/",
+    "recharts": "https://esm.sh/recharts@^3.6.0",
+    "lucide-react": "https://esm.sh/lucide-react@^0.562.0",
+    "canvas-confetti": "https://esm.sh/canvas-confetti@^1.9.3",
+    "framer-motion": "https://esm.sh/framer-motion@^11.0.0"
+  }
+}
+</script>
+</head>
+<body class="bg-[#F6F4EF] dark:bg-[#101922] text-[#182632] dark:text-[#F4F1EC] transition-colors duration-200">
+    <div id="root"></div>
+<script type="module" src="/index.tsx"></script>
+</body>
+</html>
