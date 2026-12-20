@@ -126,14 +126,6 @@ const StreaksSection: React.FC<StreaksSectionProps> = ({
     };
   }, [logs, todayStr, yesterdayStr]);
 
-  const sortedStreaks = useMemo(() => {
-    return [...streakHabits].sort((a, b) => {
-      const aDone = todayLogByHabitId.has(a.id) ? 1 : 0;
-      const bDone = todayLogByHabitId.has(b.id) ? 1 : 0;
-      return aDone - bDone;
-    });
-  }, [streakHabits, todayLogByHabitId]);
-
   const totalCount = streakHabits.length;
   const completedCount = useMemo(
     () => streakHabits.reduce((sum, h) => sum + (todayLogByHabitId.has(h.id) ? 1 : 0), 0),
@@ -222,7 +214,7 @@ const StreaksSection: React.FC<StreaksSectionProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 items-stretch">
-          {sortedStreaks.map((habit) => {
+          {streakHabits.map((habit) => {
             const tier = getStreakMilestone(habit.streak);
             const TierIcon = tier.icon;
 
@@ -248,7 +240,6 @@ const StreaksSection: React.FC<StreaksSectionProps> = ({
             return (
               <motion.article
                 key={habit.id}
-                layout
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}

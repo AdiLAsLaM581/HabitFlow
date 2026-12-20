@@ -1,5 +1,4 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
 import { Task, TaskQuadrant } from '../types';
 import { Plus, Trash2, Check, ArrowUpRight, Clock, Users, Trash, Wand2, Loader2, Sparkles } from 'lucide-react';
 
@@ -42,10 +41,6 @@ const EisenhowerMatrix: React.FC<MatrixProps> = ({
         const bucket = map[task.quadrant];
         if (bucket) bucket.push(task);
       }
-      // Sort unfinished first; completed sink smoothly to the bottom
-      (Object.keys(map) as TaskQuadrant[]).forEach((qKey) => {
-        map[qKey].sort((a, b) => Number(a.completed) - Number(b.completed));
-      });
       const total = tasks.length;
       return {
         tasksByQuadrant: map,
@@ -248,10 +243,8 @@ const EisenhowerMatrix: React.FC<MatrixProps> = ({
                 {quadrantTasks.map((task) => {
                   const isBusy = Boolean(busyKeys?.has(`task_toggle_${task.id}`));
                   return (
-                    <motion.div
+                    <div
                       key={task.id}
-                      layout="position"
-                      transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
                       className={`group flex items-center justify-between gap-3 px-2.5 py-2.5 rounded-xl hover:bg-[#F6F4EF] dark:hover:bg-[#2C3B4D]/55 border border-transparent hover:border-[#E3DDD3] dark:hover:border-[rgba(201,193,177,0.16)] transition-all duration-200 ${
                         task.completed ? 'opacity-[0.72]' : ''
                       }`}
@@ -280,7 +273,7 @@ const EisenhowerMatrix: React.FC<MatrixProps> = ({
                           >
                             {task.title}
                           </span>
-                          {task.duration && !task.completed && (
+                          {task.duration && (
                             <span className="text-[11px] font-mono text-[#5A6673] dark:text-[#C9C1B1] tabular-nums">
                               {task.duration}m estimated
                             </span>
@@ -307,7 +300,7 @@ const EisenhowerMatrix: React.FC<MatrixProps> = ({
                           <Trash2 size={14} />
                         </button>
                       </div>
-                    </motion.div>
+                    </div>
                   );
                 })}
 

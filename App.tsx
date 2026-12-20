@@ -2464,14 +2464,6 @@ const HabitFlowApp: React.FC = () => {
     return map;
   }, [logs, todayStr]);
 
-  const sortedProtocolHabits = useMemo(() => {
-    return [...protocolHabits].sort((a, b) => {
-      const aDone = todayLogByHabitId.has(a.id) ? 1 : 0;
-      const bDone = todayLogByHabitId.has(b.id) ? 1 : 0;
-      return aDone - bDone;
-    });
-  }, [protocolHabits, todayLogByHabitId]);
-
   const completedProtocolsToday = useMemo(
     () =>
       protocolHabits.reduce((sum, h) => sum + (todayLogByHabitId.has(h.id) ? 1 : 0), 0),
@@ -3098,7 +3090,7 @@ const HabitFlowApp: React.FC = () => {
                         </div>
                       ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5 items-stretch">
-                          {sortedProtocolHabits.map((h) => {
+                          {protocolHabits.map((h) => {
                             const todayLog = todayLogByHabitId.get(h.id);
                             return (
                               <HabitCard
