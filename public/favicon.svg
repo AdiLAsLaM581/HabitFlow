@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <style>
+    .bg { fill: #1B263B; stroke: #2C3B4D; }
+    .bolt { fill: #C26B4E; stroke: #F4F1EA; }
+    @media (prefers-color-scheme: dark) {
+      .bg { fill: #F4F1EA; stroke: #C9C1B1; }
+      .bolt { fill: #C26B4E; stroke: #1B263B; }
+    }
+  </style>
+  <rect class="bg" x="1" y="1" width="30" height="30" rx="8" stroke-width="1.5" />
+  <path class="bolt" d="M17.5 6.5L9.5 17.5h5.5l-0.5 8L22.5 14.5H17l0.5-8z" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
