@@ -62,6 +62,7 @@ import GoalOnboardingModal, { SelectedOnboardingTemplates } from './components/G
 import HabitModal, { UnifiedHabitSavePayload } from './components/HabitModal';
 import WorkspaceSkeleton from './components/WorkspaceSkeleton';
 import {
+  clearMotivationCache,
   clearWorkspaceCache,
   loadWorkspaceCache,
   saveWorkspaceCache,
@@ -210,6 +211,8 @@ const HabitFlowApp: React.FC = () => {
   const guestHydratedRef = useRef(false);
   const profileReadyRef = useRef(false);
   const cacheHydratedUidRef = useRef<string | null>(null);
+  const hydrationRequestIdRef = useRef(0);
+  const activeHydrationUidRef = useRef<string | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
   const [profileDisplayName, setProfileDisplayName] = useState<string>('');
   const [recoveryTokensRemaining, setRecoveryTokensRemaining] = useState<number>(
@@ -398,11 +401,13 @@ const HabitFlowApp: React.FC = () => {
       }
 
       setMotivationLoading(true);
+      const targetUid = options.uid;
       try {
         const text = await getDailyMotivation(
           habitNames.length > 0 ? habitNames : ['Focus', 'Consistency', 'Execution'],
           longestStreak
         );
+        if (auth?.currentUser?.uid !== targetUid) return;
         setMotivation(text);
         if (cacheKey) {
           try {
@@ -412,11 +417,14 @@ const HabitFlowApp: React.FC = () => {
           }
         }
       } catch (error) {
+        if (auth?.currentUser?.uid !== targetUid) return;
         const message =
           error instanceof Error ? error.message : 'Unable to load daily briefing right now.';
         setMotivation(message);
       } finally {
-        setMotivationLoading(false);
+        if (!targetUid || auth?.currentUser?.uid === targetUid) {
+          setMotivationLoading(false);
+        }
       }
     },
     []
@@ -424,12 +432,18 @@ const HabitFlowApp: React.FC = () => {
 
   const hydrateWorkspace = useCallback(
     async (user: FirebaseUser, options?: { background?: boolean }) => {
+      const requestId = ++hydrationRequestIdRef.current;
+      const targetUid = user.uid;
+      const isStale = () =>
+        requestId !== hydrationRequestIdRef.current || auth?.currentUser?.uid !== targetUid;
+
       if (!options?.background) {
         setWorkspaceLoading(true);
       }
       setSyncError(null);
       try {
         const hasVerifiedToken = await ensureFreshVerifiedToken(user);
+        if (isStale()) return;
         if (!hasVerifiedToken) {
           profileReadyRef.current = false;
           setSyncError(
@@ -438,11 +452,13 @@ const HabitFlowApp: React.FC = () => {
           return;
         }
         const bootInfo = await ensureUserProfileAndDefaults(user, getInitialTheme());
+        if (isStale()) return;
         profileReadyRef.current = true;
         setTheme(bootInfo.theme);
         setProfileDisplayName(bootInfo.displayName);
         setRecoveryTokensRemaining(bootInfo.recoveryTokensRemaining);
-        const data = await loadUserWorkspace(user.uid);
+        const data = await loadUserWorkspace(targetUid);
+        if (isStale()) return;
 
         let nextHabits = data.habits;
         let nextLogs = data.logs;
@@ -456,7 +472,7 @@ const HabitFlowApp: React.FC = () => {
           if (hasGuestProgressToMigrate(rawGuest)) {
             try {
               const migration = await migrateGuestWorkspaceToFirestore(
-                user.uid,
+                targetUid,
                 rawGuest,
                 {
                   habits: nextHabits,
@@ -466,6 +482,7 @@ const HabitFlowApp: React.FC = () => {
                 },
                 { markHasSeeded: !bootInfo.hasSeededExamples }
               );
+              if (isStale()) return;
               nextHabits = [...nextHabits, ...migration.addedHabits];
               nextLogs = [...migration.addedLogs, ...nextLogs];
               nextTasks = [...migration.addedTasks, ...nextTasks];
@@ -482,6 +499,7 @@ const HabitFlowApp: React.FC = () => {
                 );
               }
             } catch {
+              if (isStale()) return;
               // Preserve localStorage guest data so user never loses work if migration fails
               pushToast(
                 'Could not sync guest items',
@@ -496,6 +514,8 @@ const HabitFlowApp: React.FC = () => {
           }
         }
 
+        if (isStale()) return;
+
         // Lightweight one-time duplicate cleanup: keep strongest copy (highest streak / most logs)
         const deduped = deduplicateHabits(nextHabits, nextLogs);
         if (deduped.removeIds.length > 0) {
@@ -506,10 +526,12 @@ const HabitFlowApp: React.FC = () => {
               return mapped ? { ...b, relatedId: mapped } : b;
             });
           }
-          void deleteDuplicateHabits(user.uid, deduped.removeIds).catch(() => {
+          void deleteDuplicateHabits(targetUid, deduped.removeIds).catch(() => {
             // Non-fatal: keep deduplicated UI state cleanly
           });
         }
+
+        if (isStale()) return;
 
         // Open optional onboarding ONLY for truly new empty accounts (zero automatic background seeding)
         const isBrandNewEmpty =
@@ -529,8 +551,8 @@ const HabitFlowApp: React.FC = () => {
         setTasks(nextTasks);
         setTimeBlocks(nextBlocks);
 
-        cacheHydratedUidRef.current = user.uid;
-        saveWorkspaceCache(user.uid, {
+        cacheHydratedUidRef.current = targetUid;
+        saveWorkspaceCache(targetUid, {
           habits: nextHabits,
           logs: nextLogs,
           tasks: nextTasks,
@@ -544,15 +566,18 @@ const HabitFlowApp: React.FC = () => {
         void fetchMotivation(
           nextHabits.map((h) => h.name),
           longestStreak,
-          { uid: user.uid }
+          { uid: targetUid }
         );
       } catch (error) {
+        if (isStale()) return;
         profileReadyRef.current = false;
         const message = error instanceof Error ? error.message : 'Please refresh and try again.';
         setSyncError(message);
         pushToast('Unable to load workspace', message, 'error');
       } finally {
-        setWorkspaceLoading(false);
+        if (requestId === hydrationRequestIdRef.current) {
+          setWorkspaceLoading(false);
+        }
       }
     },
     [fetchMotivation, pushToast]
@@ -579,9 +604,14 @@ const HabitFlowApp: React.FC = () => {
     }
 
     const unsubscribe = onAuthStateChanged(auth, (user) => {
+      // Cancel any in-flight workspace hydration from a previous auth state
+      hydrationRequestIdRef.current += 1;
+      const previousUid = activeHydrationUidRef.current;
+
       setFirebaseUser(user);
       setAuthReady(true);
       if (!user) {
+        activeHydrationUidRef.current = null;
         if (readSessionGuest()) {
           applyGuestWorkspace();
           setGuestSessionActive(true);
@@ -590,6 +620,7 @@ const HabitFlowApp: React.FC = () => {
           profileReadyRef.current = false;
           cacheHydratedUidRef.current = null;
           clearWorkspaceCache();
+          clearMotivationCache();
           setSyncError(null);
           setGuestSessionActive(false);
           setHabits([]);
@@ -604,6 +635,7 @@ const HabitFlowApp: React.FC = () => {
           setMotivation(GUEST_STATIC_QUOTE);
         }
       } else if (!user.emailVerified) {
+        activeHydrationUidRef.current = null;
         guestHydratedRef.current = false;
         profileReadyRef.current = false;
         cacheHydratedUidRef.current = null;
@@ -633,6 +665,21 @@ const HabitFlowApp: React.FC = () => {
           // Ignore storage errors
         }
         setIsAuthModalOpen(false);
+
+        // Immediately clear prior-user state whenever authenticated UID changes
+        if (previousUid !== user.uid) {
+          profileReadyRef.current = false;
+          cacheHydratedUidRef.current = null;
+          setSyncError(null);
+          setHabits([]);
+          setLogs([]);
+          setTasks([]);
+          setTimeBlocks([]);
+          setProfileDisplayName('');
+          setRecoveryTokensRemaining(DEFAULT_MONTHLY_RECOVERY_TOKENS);
+          setMotivation(GUEST_STATIC_QUOTE);
+        }
+        activeHydrationUidRef.current = user.uid;
 
         const cached = loadWorkspaceCache(user.uid);
         if (cached) {
@@ -722,10 +769,21 @@ const HabitFlowApp: React.FC = () => {
       } catch {
         // Ignore storage errors
       }
-      setGuestSessionActive(false);
+      hydrationRequestIdRef.current += 1;
+      activeHydrationUidRef.current = null;
+      profileReadyRef.current = false;
       cacheHydratedUidRef.current = null;
+      setGuestSessionActive(false);
       clearWorkspaceCache(verifiedUid ?? undefined);
       clearWorkspaceCache();
+      clearMotivationCache(verifiedUid ?? undefined);
+      clearMotivationCache();
+      setHabits([]);
+      setLogs([]);
+      setTasks([]);
+      setTimeBlocks([]);
+      setProfileDisplayName('');
+      setMotivation(GUEST_STATIC_QUOTE);
       await signOut(auth);
       setIsMobileMenuOpen(false);
       pushToast('Signed out', 'Your session has ended cleanly.', 'info');
@@ -1277,8 +1335,11 @@ const HabitFlowApp: React.FC = () => {
       await deleteUser(user);
 
       // Clear local caches & reset UI to Login / Sign Up screen
+      hydrationRequestIdRef.current += 1;
+      activeHydrationUidRef.current = null;
       cacheHydratedUidRef.current = null;
       clearWorkspaceCache(verifiedUid);
+      clearMotivationCache(verifiedUid);
       clearGuestWorkspace();
       try {
         localStorage.removeItem(GUEST_ONBOARDING_KEY);

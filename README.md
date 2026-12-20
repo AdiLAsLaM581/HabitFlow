@@ -21,6 +21,7 @@ A personal habit-tracking and productivity dashboard built with React, Vite, Exp
    - `GEMINI_API_KEY` — Gemini API key used strictly by `/api/gemini/*`.
    - `FIREBASE_PROJECT_ID` — Firebase project ID used to verify Firebase ID tokens on the server.
    - `GEMINI_RATE_LIMIT_PER_MIN` — Optional per-user rate limit (default `10`).
+   - `ALLOWED_ORIGINS` — Optional comma-separated list of additional origins permitted by CORS on `/api/*` (for example, `https://your-app.vercel.app,https://app.yourdomain.com`). Same-origin requests are always allowed.
    - `PORT` — Server port (default `3000`).
 
    **Client-side (Firebase Web SDK config):**
@@ -35,7 +36,8 @@ A personal habit-tracking and productivity dashboard built with React, Vite, Exp
 4. **Build & Run**
    - Development: `npm run dev` (runs `tsx server.ts` with Vite middleware)
    - Production build: `npm run build`
-   - Production start: `npm start` (runs `node server.ts`, serving `dist/` and `/api/*`)
+   - Production start (standalone Node): `npm start` (runs `node server.ts`, serving `dist/` and `/api/*`)
+   - Vercel hosting: `vercel.json` routes `/api/*` to the serverless Express handler in `api/index.ts` and rewrites all non-API paths to `/index.html`.
 
 5. **Security Verification**
    - Confirm `GET /api/health` returns `{"status":"ok"}`.

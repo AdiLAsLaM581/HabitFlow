@@ -94,3 +94,23 @@ export function clearWorkspaceCache(uid?: string): void {
     // Ignore storage errors
   }
 }
+
+const MOTIVATION_CACHE_PREFIX = 'hf_motivation_';
+
+export function clearMotivationCache(uid?: string): void {
+  try {
+    const prefix = uid ? `${MOTIVATION_CACHE_PREFIX}${uid}_` : MOTIVATION_CACHE_PREFIX;
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith(prefix)) {
+        keysToRemove.push(key);
+      }
+    }
+    for (const key of keysToRemove) {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}

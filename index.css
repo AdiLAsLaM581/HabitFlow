@@ -1,0 +1,90 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-abyssal-950: #101922;
+  --color-abyssal-900: #121D27;
+  --color-abyssal-850: #182632;
+  --color-abyssal-800: #2C3B4D;
+  --color-abyssal-700: #36475C;
+
+  --color-fantastic-400: #556E8A;
+  --color-fantastic-500: #3B4F66;
+  --color-fantastic-600: #2C3B4D;
+  --color-fantastic-700: #243344;
+  --color-fantastic-800: #1D2D3C;
+
+  --color-truffle-300: #D48367;
+  --color-truffle-400: #C26B4E;
+  --color-truffle-500: #A35139;
+  --color-truffle-600: #8F442F;
+  --color-truffle-700: #763625;
+
+  --color-oatmeal-100: #F6F4EF;
+  --color-oatmeal-200: #F4F1EC;
+  --color-oatmeal-300: #E3DDD3;
+  --color-oatmeal-400: #C9C1B1;
+  --color-oatmeal-500: #5A6673;
+
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --hf-canvas: #F6F4EF;
+  --hf-surface: #FFFFFF;
+  --hf-surface-deep: #121D27;
+  --hf-border: #E3DDD3;
+  --hf-text: #182632;
+  --hf-muted: #5A6673;
+  --hf-accent: #2C3B4D;
+  --hf-accent-hover: #3B4F66;
+  --hf-warm: #A35139;
+  --hf-warm-text: #A35139;
+}
+
+.dark {
+  --hf-canvas: #101922;
+  --hf-surface: #182632;
+  --hf-surface-hover: #2C3B4D;
+  --hf-surface-deep: #121D27;
+  --hf-border: rgba(201, 193, 177, 0.14);
+  --hf-text: #F4F1EC;
+  --hf-muted: #C9C1B1;
+  --hf-accent: #2C3B4D;
+  --hf-accent-hover: #3B4F66;
+  --hf-warm: #A35139;
+  --hf-warm-text: #C26B4E;
+}
+
+html {
+  font-family: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(201, 193, 177, 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(194, 107, 78, 0.55);
+}

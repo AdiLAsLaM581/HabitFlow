@@ -1,0 +1,11 @@
+(function () {
+  try {
+    var saved = localStorage.getItem('hf_theme');
+    // Executive dark-first default unless the user explicitly chose light
+    if (saved === 'light') {
+      document.documentElement.classList.remove('dark');
+    } else {
+      document.documentElement.classList.add('dark');
+    }
+  } catch (e) {}
+})();
