@@ -51,7 +51,7 @@ const Analytics: React.FC<AnalyticsProps> = ({ stats, theme }) => {
   const gridColor = isDark ? 'rgba(201,193,177,0.14)' : '#E3DDD3';
   const tickColor = isDark ? '#C9C1B1' : '#5A6673';
   const truffleStroke = isDark ? '#C26B4E' : '#A35139';
-  const fantasticBar = isDark ? '#2C3B4D' : '#2C3B4D';
+  const fantasticBar = isDark ? '#556E8A' : '#2C3B4D';
   const tooltipStyle = {
     borderRadius: '10px',
     border: `1px solid ${isDark ? 'rgba(201,193,177,0.14)' : '#E3DDD3'}`,
@@ -111,7 +111,7 @@ const Analytics: React.FC<AnalyticsProps> = ({ stats, theme }) => {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-5 w-full min-w-0">
-        <div className="bg-[#FFFFFF] dark:bg-[#182632] border border-[#E3DDD3] dark:border-[rgba(201,193,177,0.16)] rounded-2xl p-4 sm:p-5 h-[300px] sm:h-[390px] flex flex-col w-full min-w-0 shadow-[0_1px_2px_rgba(16,25,34,0.04)] dark:shadow-none">
+        <div className="bg-[#FFFFFF] dark:bg-[#182632] border border-[#E3DDD3] dark:border-[rgba(201,193,177,0.16)] rounded-2xl p-4 sm:p-5 flex flex-col w-full min-w-0 shadow-[0_1px_2px_rgba(16,25,34,0.04)] dark:shadow-none">
           <div className="mb-4 pb-3.5 border-b border-[#E3DDD3]/80 dark:border-[rgba(201,193,177,0.12)]">
             <p className="text-[11px] uppercase tracking-[0.08em] font-medium text-[#5A6673] dark:text-[#C9C1B1]">
               Performance Curve
@@ -120,17 +120,17 @@ const Analytics: React.FC<AnalyticsProps> = ({ stats, theme }) => {
               Effectiveness Trend
             </h3>
           </div>
-          <div className="flex-1 min-h-0 min-w-0 w-full overflow-x-auto">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={filteredData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+          <div className="h-[220px] min-h-[220px] sm:h-[270px] sm:min-h-[270px] w-full min-w-0">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={220}>
+              <AreaChart data={filteredData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="truffleCurveGrad" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor={truffleStroke} stopOpacity={isDark ? 0.3 : 0.22} />
+                    <stop offset="5%" stopColor={truffleStroke} stopOpacity={isDark ? 0.34 : 0.24} />
                     <stop offset="95%" stopColor={truffleStroke} stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
-                <XAxis dataKey="date" stroke={tickColor} fontSize={10} tickLine={false} axisLine={false} dy={6} minTickGap={16} />
+                <XAxis dataKey="date" stroke={tickColor} fontSize={10} tickLine={false} axisLine={false} dy={6} minTickGap={12} />
                 <YAxis width={32} stroke={tickColor} fontSize={10} tickLine={false} axisLine={false} domain={[0, 100]} />
                 <Tooltip contentStyle={tooltipStyle} />
                 <Area
@@ -139,14 +139,17 @@ const Analytics: React.FC<AnalyticsProps> = ({ stats, theme }) => {
                   name="Effectiveness (%)"
                   stroke={truffleStroke}
                   strokeWidth={2}
+                  dot={{ r: 3, fill: truffleStroke, strokeWidth: 0 }}
+                  activeDot={{ r: 5, fill: truffleStroke, strokeWidth: 0 }}
                   fill="url(#truffleCurveGrad)"
+                  isAnimationActive={false}
                 />
               </AreaChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        <div className="bg-[#FFFFFF] dark:bg-[#182632] border border-[#E3DDD3] dark:border-[rgba(201,193,177,0.16)] rounded-2xl p-4 sm:p-5 h-[300px] sm:h-[390px] flex flex-col w-full min-w-0 shadow-[0_1px_2px_rgba(16,25,34,0.04)] dark:shadow-none">
+        <div className="bg-[#FFFFFF] dark:bg-[#182632] border border-[#E3DDD3] dark:border-[rgba(201,193,177,0.16)] rounded-2xl p-4 sm:p-5 flex flex-col w-full min-w-0 shadow-[0_1px_2px_rgba(16,25,34,0.04)] dark:shadow-none">
           <div className="mb-4 pb-3.5 border-b border-[#E3DDD3]/80 dark:border-[rgba(201,193,177,0.12)]">
             <p className="text-[11px] uppercase tracking-[0.08em] font-medium text-[#5A6673] dark:text-[#C9C1B1]">
               Itinerary Integrity
@@ -155,14 +158,20 @@ const Analytics: React.FC<AnalyticsProps> = ({ stats, theme }) => {
               Schedule Alignment
             </h3>
           </div>
-          <div className="flex-1 min-h-0 min-w-0 w-full overflow-x-auto">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={filteredData} margin={{ top: 4, right: 8, left: 0, bottom: 0 }}>
+          <div className="h-[220px] min-h-[220px] sm:h-[270px] sm:min-h-[270px] w-full min-w-0">
+            <ResponsiveContainer width="100%" height="100%" minWidth={0} minHeight={220}>
+              <BarChart data={filteredData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke={gridColor} />
-                <XAxis dataKey="date" stroke={tickColor} fontSize={10} tickLine={false} axisLine={false} dy={6} minTickGap={16} />
+                <XAxis dataKey="date" stroke={tickColor} fontSize={10} tickLine={false} axisLine={false} dy={6} minTickGap={12} />
                 <YAxis width={32} stroke={tickColor} fontSize={10} tickLine={false} axisLine={false} domain={[0, 100]} />
                 <Tooltip contentStyle={tooltipStyle} />
-                <Bar dataKey="syncScore" name="Sync (%)" fill={fantasticBar} radius={[4, 4, 0, 0]} />
+                <Bar
+                  dataKey="syncScore"
+                  name="Sync (%)"
+                  fill={fantasticBar}
+                  radius={[4, 4, 0, 0]}
+                  isAnimationActive={false}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>

@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Loader2, Repeat, Clock } from 'lucide-react';
-import { Habit, Task, TimeBlock } from '../types';
+import { Habit, Task, TaskQuadrant, TimeBlock } from '../types';
 import { isStreakHabit } from '../services/firestoreService';
 
 interface ScheduleBlockModalProps {
@@ -59,26 +59,40 @@ const ScheduleBlockModal: React.FC<ScheduleBlockModalProps> = ({
     [habits]
   );
 
-  // Timed open tasks only (duration > 0) so dropdown stays focused on scheduled blocks
-  const timedOpenTasks = useMemo(
+  // Open Q1 / Do Now tasks from Priorities
+  const doNowTasks = useMemo(
     () =>
       tasks.filter(
-        (t) => !t.completed && typeof t.duration === 'number' && t.duration > 0
+        (t) => !t.completed && t.quadrant === TaskQuadrant.URGENT_IMPORTANT
       ),
     [tasks]
+  );
+
+  // Open Q2 / Scheduled tasks from Priorities
+  const scheduledTasks = useMemo(
+    () =>
+      tasks.filter(
+        (t) => !t.completed && t.quadrant === TaskQuadrant.NOT_URGENT_IMPORTANT
+      ),
+    [tasks]
+  );
+
+  const linkableTasks = useMemo(
+    () => [...doNowTasks, ...scheduledTasks],
+    [doNowTasks, scheduledTasks]
   );
 
   // Preserve a legacy link if editing an older block whose target isn't in the filtered list
   const legacyLinkedItem = useMemo(() => {
     if (!editingBlock?.relatedId) return null;
     if (timeBasedProtocols.some((h) => h.id === editingBlock.relatedId)) return null;
-    if (timedOpenTasks.some((t) => t.id === editingBlock.relatedId)) return null;
+    if (linkableTasks.some((t) => t.id === editingBlock.relatedId)) return null;
     const h = habits.find((item) => item.id === editingBlock.relatedId);
     if (h) return { id: h.id, label: `${h.icon} ${h.name} (existing link)` };
     const t = tasks.find((item) => item.id === editingBlock.relatedId);
     if (t) return { id: t.id, label: `${t.title} (existing link)` };
     return null;
-  }, [editingBlock, habits, tasks, timeBasedProtocols, timedOpenTasks]);
+  }, [editingBlock, habits, tasks, timeBasedProtocols, linkableTasks]);
 
   const selectedProtocol = useMemo(
     () => timeBasedProtocols.find((h) => h.id === relatedId) ?? null,
@@ -86,8 +100,8 @@ const ScheduleBlockModal: React.FC<ScheduleBlockModalProps> = ({
   );
 
   const selectedTask = useMemo(
-    () => timedOpenTasks.find((t) => t.id === relatedId) ?? null,
-    [relatedId, timedOpenTasks]
+    () => linkableTasks.find((t) => t.id === relatedId) ?? null,
+    [relatedId, linkableTasks]
   );
 
   const linkedDuration = selectedProtocol?.targetDuration ?? selectedTask?.duration;
@@ -133,13 +147,13 @@ const ScheduleBlockModal: React.FC<ScheduleBlockModalProps> = ({
       return;
     }
 
-    const task = timedOpenTasks.find((t) => t.id === nextId);
+    const task = linkableTasks.find((t) => t.id === nextId);
     if (task) {
       setTitle(task.title);
-      if (task.duration && task.duration > 0) {
-        setEndTime(addMinutesToTime(startTime, task.duration));
-        setEndTimeTouched(false);
-      }
+      const nextDuration =
+        typeof task.duration === 'number' && task.duration > 0 ? task.duration : 60;
+      setEndTime(addMinutesToTime(startTime, nextDuration));
+      setEndTimeTouched(false);
       setIsRecurring(false);
     }
   };
@@ -231,7 +245,7 @@ const ScheduleBlockModal: React.FC<ScheduleBlockModalProps> = ({
                 >
                   <option value="">None / Custom session</option>
                   {timeBasedProtocols.length > 0 && (
-                    <optgroup label="Time-based protocols">
+                    <optgroup label="Timed Protocols">
                       {timeBasedProtocols.map((h) => (
                         <option key={h.id} value={h.id}>
                           {h.icon} {h.name} ({h.targetDuration}m)
@@ -239,11 +253,22 @@ const ScheduleBlockModal: React.FC<ScheduleBlockModalProps> = ({
                       ))}
                     </optgroup>
                   )}
-                  {timedOpenTasks.length > 0 && (
-                    <optgroup label="Timed open tasks">
-                      {timedOpenTasks.map((t) => (
+                  {doNowTasks.length > 0 && (
+                    <optgroup label="Do Now Tasks">
+                      {doNowTasks.map((t) => (
                         <option key={t.id} value={t.id}>
-                          {t.title} ({t.duration}m)
+                          {t.title}
+                          {typeof t.duration === 'number' && t.duration > 0 ? ` (${t.duration}m)` : ''}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {scheduledTasks.length > 0 && (
+                    <optgroup label="Scheduled Tasks">
+                      {scheduledTasks.map((t) => (
+                        <option key={t.id} value={t.id}>
+                          {t.title}
+                          {typeof t.duration === 'number' && t.duration > 0 ? ` (${t.duration}m)` : ''}
                         </option>
                       ))}
                     </optgroup>

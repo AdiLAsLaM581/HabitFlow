@@ -2502,7 +2502,7 @@ const HabitFlowApp: React.FC = () => {
         </button>
       </div>
 
-      <nav className="flex-1 py-5 px-3 space-y-1">
+      <nav className="flex-1 overflow-y-auto py-5 px-3 space-y-1">
         <p className="px-3 mb-2.5 text-[10px] uppercase tracking-[0.1em] font-medium text-[#5A6673] dark:text-[#C9C1B1]">
           Workspace
         </p>
@@ -2653,9 +2653,9 @@ const HabitFlowApp: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#F6F4EF] dark:bg-[#101922] text-[#182632] dark:text-[#F4F1EC] flex relative">
+    <div className="min-h-screen w-full overflow-x-clip bg-[#F6F4EF] dark:bg-[#101922] text-[#182632] dark:text-[#F4F1EC] flex relative">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen z-30">
+      <aside className="hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:left-0 w-64 h-screen z-30">
         {SidebarContent}
       </aside>
 
@@ -2685,7 +2685,7 @@ const HabitFlowApp: React.FC = () => {
       </AnimatePresence>
 
       {/* Main Canvas */}
-      <div className="flex-1 min-w-0 flex flex-col">
+      <div className="flex-1 min-w-0 flex flex-col lg:pl-64">
         {/* Compact Mobile Header */}
         <header className="lg:hidden sticky top-0 z-20 h-14 px-3.5 flex items-center justify-between bg-[#FFFFFF] dark:bg-[#182632] border-b border-[#E3DDD3] dark:border-[rgba(201,193,177,0.14)]">
           <button
